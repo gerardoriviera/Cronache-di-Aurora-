@@ -7,3 +7,5 @@
   1. alla tabella `TESTI` (niente testo scritto direttamente nel codice);
   2. al foglio Google, una riga per battuta con N. progressivo (in fondo al tab `Testi`).
   Non cambiare né riordinare gli ID esistenti: sono il collegamento con il foglio.
+
+- **App iOS**: progetto Xcode in `ios/`. Dopo ogni modifica al gioco copia `public/index.html` in `ios/CronacheDiAurora/index.html`.

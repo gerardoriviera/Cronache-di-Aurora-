@@ -610,7 +610,7 @@ function applyTesti(csv){const rows=parseCSV(csv);if(!rows.length)return 0;const
  const ci=h.indexOf('id'),ni=h.findIndex(x=>x==='n.'||x==='n'||x==='riga'),ti=h.indexOf('testo');if(ci<0||ti<0)return 0;
  const groups={};for(const r of rows.slice(1)){const id=(r[ci]||'').trim(),tx=(r[ti]||'').trim();if(!id||!tx||!TESTI_IDX[id])continue;(groups[id]=groups[id]||[]).push([parseFloat(ni>=0?r[ni]:0)||0,tx.slice(0,400)])}
  let n=0;for(const[id,l]of Object.entries(groups)){TESTI_OVR[id]=l.sort((a,b)=>a[0]-b[0]).slice(0,12).map(x=>x[1]);n++}return n}
-const TESTI_PRONTI=(async()=>{try{if(window.claude||!/^https?:$/.test(location.protocol))return;const r=await fetch('/testi.csv?t='+Date.now(),{cache:'no-store'});if(!r.ok){console.warn('Testi dal foglio non disponibili:',r.status);return}const n=applyTesti(await r.text());console.log('Testi dal foglio:',n)}catch(e){console.warn('Testi dal foglio non disponibili',e)}})();
+const TESTI_PRONTI=(async()=>{try{const base=window.AURORA_SERVER?String(window.AURORA_SERVER).replace(/\/$/,''):(/^https?:$/.test(location.protocol)?'':null);if(window.claude||base===null)return;const r=await fetch(base+'/testi.csv?t='+Date.now(),{cache:'no-store'});if(!r.ok){console.warn('Testi dal foglio non disponibili:',r.status);return}const n=applyTesti(await r.text());console.log('Testi dal foglio:',n)}catch(e){console.warn('Testi dal foglio non disponibili',e)}})();
 
 function setupWorldData(){
  const F=k=>G.flags[k];
@@ -652,7 +652,7 @@ function setupWorldData(){
    ========================================================= */
 const NET={lobby:null,r:null,code:null,peers:[],me:{},myPeer:null,seen:new Set(),queue:[],disp:{},msg:'',lastW:'',lastBS:'',clearAt:0};
 /* Collegamento: su claude.ai usa la capability "room"; su un sito proprio usa il server WebSocket /room/<nome> (vedi src/worker.js) */
-function wsLobby(){const proto=location.protocol==='https:'?'wss:':'ws:';
+function wsLobby(){const srv=window.AURORA_SERVER?new URL(window.AURORA_SERVER):location;const proto=srv.protocol==='https:'?'wss:':'ws:',host=srv.host;
  return{join:name=>new Promise((res,rej)=>{let ws=null,me=null,peers=new Map(),mine={},subs=[],closed=false,first=true,retry=0;
   const list=()=>[{peer:me||'me',sameTab:true,isMe:true,kind:'viewer',presence:mine},...[...peers].map(([k,v])=>({peer:k,sameTab:false,isMe:false,kind:'viewer',presence:v}))];
   const emit=()=>{const l=list();for(const f of subs){try{f({peers:l,joined:[],left:[],updated:[]})}catch(e){}}};
@@ -660,7 +660,7 @@ function wsLobby(){const proto=location.protocol==='https:'?'wss:':'ws:';
   const api={presence:async p=>{for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}send({t:'presence',patch:p});emit()},
    onPeers:f=>{subs.push(f);setTimeout(emit,0);return()=>{subs=subs.filter(x=>x!==f)}},
    leave:async()=>{closed=true;clearInterval(ka);try{ws.close()}catch(e){}}};
-  const connect=()=>{try{ws=new WebSocket(proto+'//'+location.host+'/room/'+encodeURIComponent(name))}catch(e){if(first){first=false;rej(e)}return}
+  const connect=()=>{try{ws=new WebSocket(proto+'//'+host+'/room/'+encodeURIComponent(name))}catch(e){if(first){first=false;rej(e)}return}
    ws.onopen=()=>{retry=0;send({t:'presence',patch:mine})};
    ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}
     if(d.t==='init'){me=d.you;peers=new Map((d.peers||[]).filter(p=>p&&p.peer!==me).map(p=>[p.peer,p.presence||{}]));emit();if(first){first=false;res(api)}}
@@ -671,7 +671,7 @@ function wsLobby(){const proto=location.protocol==='https:'?'wss:':'ws:';
   const ka=setInterval(()=>{if(!closed)send({t:'ping'})},25000);
   connect();setTimeout(()=>{if(first){first=false;closed=true;try{ws.close()}catch(e){}rej(new Error('timeout'))}},8000)})}}
 (async()=>{try{if(window.claude&&typeof window.claude.use==='function'){NET.lobby=await window.claude.use('room');NET.kind='claude'}
- else if(/^https?:$/.test(location.protocol)&&typeof WebSocket==='function'){NET.lobby=wsLobby();NET.kind='ws'}}catch(e){NET.lobby=null}})();
+ else if((/^https?:$/.test(location.protocol)||window.AURORA_SERVER)&&typeof WebSocket==='function'){NET.lobby=wsLobby();NET.kind='ws'}}catch(e){NET.lobby=null}})();
 function netSet(p){for(const k in p){if(p[k]===null)delete NET.me[k];else NET.me[k]=p[k]}if(NET.r)NET.r.presence(p).catch(()=>{})}
 const netOthers=()=>NET.peers.filter(p=>!p.sameTab&&p.kind==='viewer');
 const netPeer=id=>NET.peers.find(p=>p.peer===id&&!p.sameTab);

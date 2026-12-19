@@ -57,7 +57,7 @@ async function testi(request, env, ctx) {
   if (hit) return hit;
   const r = await leggiFoglio(env.SHEET_ID);
   if (!r.body) return new Response("Foglio non leggibile", { status: 502 });
-  const res = new Response(r.body, { headers: { "content-type": "text/csv; charset=utf-8", "cache-control": "public, max-age=20" } });
+  const res = new Response(r.body, { headers: { "content-type": "text/csv; charset=utf-8", "cache-control": "public, max-age=20", "access-control-allow-origin": "*" } });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
